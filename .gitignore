@@ -1,0 +1,8 @@
+.build/
+build/
+.DS_Store
+# Obsidian-valvet är privat
+vault/
+dist/
+Laddkoll.xcodeproj/
+Config/

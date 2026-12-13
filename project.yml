@@ -1,0 +1,33 @@
+# Xcode project for signed, notarized releases (xcodegen generate). Day-to-day: ./build.sh (SwiftPM).
+name: Laddkoll
+options:
+  bundleIdPrefix: com.bjarby
+  deploymentTarget:
+    macOS: "14.0"
+targets:
+  Laddkoll:
+    type: application
+    platform: macOS
+    sources: [Sources/Laddkoll]
+    dependencies:
+      - sdk: IOKit.framework
+    info:
+      path: Config/Info.plist
+      properties:
+        CFBundleName: Laddkoll
+        CFBundleDisplayName: Laddkoll
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bjarby.laddkoll
+        MARKETING_VERSION: "0.2"
+        CURRENT_PROJECT_VERSION: "2"
+        SWIFT_VERSION: "6.0"
+        ENABLE_HARDENED_RUNTIME: YES
+        DEVELOPMENT_TEAM: V783A2L763
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Developer ID Application"
