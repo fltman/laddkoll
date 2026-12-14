@@ -24,8 +24,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bjarby.laddkoll
-        MARKETING_VERSION: "0.2"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "0.3"
+        CURRENT_PROJECT_VERSION: "3"
         SWIFT_VERSION: "6.0"
         ENABLE_HARDENED_RUNTIME: YES
         DEVELOPMENT_TEAM: V783A2L763
