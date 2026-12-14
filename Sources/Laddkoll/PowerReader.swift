@@ -112,38 +112,77 @@ enum PowerReader {
     /// Ports that are powering something. macOS refreshes these figures about once a minute.
     private static func portOutputs(_ details: [[String: Any]]?) -> [PortOutput] {
         func num(_ d: [String: Any], _ key: String) -> Double? { (d[key] as? NSNumber)?.doubleValue }
-        let ports = (details ?? []).compactMap { d -> PortOutput? in
+        return (details ?? []).compactMap { d -> PortOutput? in
             let volts = (num(d, "AdapterVoltage") ?? num(d, "ConfiguredVoltage") ?? 0) / 1000
             let amps = (num(d, "Current") ?? 0) / 1000
             let watts = num(d, "Watts").map { $0 / 1000 } ?? volts * amps
             guard watts >= 0.1 else { return nil }
-            return PortOutput(port: Int(num(d, "PortIndex") ?? 0), name: nil, watts: watts, volts: volts, amps: amps,
+            let port = Int(num(d, "PortIndex") ?? 0)
+            return PortOutput(port: port, name: deviceName(onPort: port), watts: watts, volts: volts, amps: amps,
                               contractWatts: num(d, "PDPowermW").map { $0 / 1000 })
         }
-        // Linking a port to the USB device on it is not straightforward, so a name is only given when there
-        // is one powered port and one device that has asked the Mac for charging power (iPhone, iPad).
-        guard ports.count == 1, let name = chargingDeviceNames().onlyElement else { return ports }
-        let p = ports[0]
-        return [PortOutput(port: p.port, name: name, watts: p.watts, volts: p.volts, amps: p.amps, contractWatts: p.contractWatts)]
     }
 
-    private static func chargingDeviceNames() -> [String] {
-        var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iterator) == KERN_SUCCESS
-        else { return [] }
-        defer { IOObjectRelease(iterator) }
-        var names: [String] = []
-        while case let device = IOIteratorNext(iterator), device != 0 {
-            defer { IOObjectRelease(device) }
-            func prop(_ key: String) -> Any? {
-                IORegistryEntryCreateCFProperty(device, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
-            }
-            if ((prop("UsbPowerSinkAllocation") as? NSNumber)?.intValue ?? 0) > 0,
-               let name = prop("USB Product Name") as? String {
-                names.append(name)
+    /// The name of what is plugged into a USB-C port: its USB product name when it talks USB,
+    /// otherwise the manufacturer string it gave over USB Power Delivery.
+    static func deviceName(onPort port: Int) -> String? {
+        usbProductName(onPort: port) ?? powerDeliveryName(onPort: port)
+    }
+
+    /// The USB controller's ports carry the USB-C port number; the device hangs right below them.
+    private static func usbProductName(onPort port: Int) -> String? {
+        var number = UInt32(port).littleEndian
+        let match: [String: Any] = ["IOPropertyMatch": ["usb-c-port-number": Data(bytes: &number, count: 4)]]
+        for controllerPort in services(matching: match) {
+            defer { IOObjectRelease(controllerPort) }
+            var children: io_iterator_t = 0
+            guard IORegistryEntryGetChildIterator(controllerPort, kIOServicePlane, &children) == KERN_SUCCESS else { continue }
+            defer { IOObjectRelease(children) }
+            while case let child = IOIteratorNext(children), child != 0 {
+                defer { IOObjectRelease(child) }
+                if IOObjectConformsTo(child, "IOUSBHostDevice") != 0,
+                   let product = string(child, "USB Product Name") ?? string(child, "kUSBProductString") {
+                    return withVendor(product, string(child, "USB Vendor Name"))
+                }
             }
         }
-        return names
+        return nil
+    }
+
+    /// Product names are often generic ("External", "USB Storage"), so the maker goes in front, trimmed of
+    /// "Inc." and the like, unless the name already has it. Apple's own devices are named well enough.
+    private static func withVendor(_ product: String, _ vendor: String?) -> String {
+        guard var v = vendor, !v.isEmpty, !v.hasPrefix("Apple") else { return product }
+        for suffix in [", Inc.", " Inc.", " Inc", " Corporation", " Corp.", " Co., Ltd.", " Co.,Ltd.", " Ltd.", " GmbH"]
+        where v.hasSuffix(suffix) { v.removeLast(suffix.count) }
+        let first = v.split(separator: " ").first.map(String.init) ?? v
+        return product.localizedCaseInsensitiveContains(first) ? product : "\(v) \(product)"
+    }
+
+    private static func powerDeliveryName(onPort port: Int) -> String? {
+        let match: [String: Any] = ["IOPropertyMatch": ["PortDescription": "Port-USB-C@\(port)"]]
+        var name: String?
+        for entry in services(matching: match) {
+            defer { IOObjectRelease(entry) }
+            if name == nil, let s = string(entry, "SOPMfgString"), !s.isEmpty, s != "Not Supported" { name = s }
+        }
+        return name
+    }
+
+    /// Matching services; the caller releases each one.
+    private static func services(matching: [String: Any]) -> [io_object_t] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching as CFDictionary, &iterator) == KERN_SUCCESS
+        else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var result: [io_object_t] = []
+        while case let entry = IOIteratorNext(iterator), entry != 0 { result.append(entry) }
+        return result
+    }
+
+    private static func string(_ entry: io_object_t, _ key: String) -> String? {
+        (IORegistryEntryCreateCFProperty(entry, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String)?
+            .trimmingCharacters(in: .whitespaces)
     }
 }
 

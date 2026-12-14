@@ -227,7 +227,7 @@ struct PanelView: View {
 
     private func portDetail(_ o: PortOutput) -> String {
         var text = String(format: "%@: %.1f V · %.2f A", o.name ?? "USB device", o.volts, o.amps)
-        if let max = o.contractWatts { text += String(format: ", port gives at most %.0f W", max) }
+        if let max = o.contractWatts, max > 0 { text += String(format: ", port gives at most %.0f W", max) }
         return text + " · updated once a minute"
     }
 
