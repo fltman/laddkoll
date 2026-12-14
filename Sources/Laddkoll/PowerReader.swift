@@ -2,6 +2,16 @@ import Foundation
 import IOKit
 import IOKit.ps
 
+/// Power the computer sends out through one of its ports, e.g. to charge a phone.
+struct PortOutput: Sendable, Hashable {
+    let port: Int
+    let name: String?          // the device's name, when it can be told
+    let watts: Double
+    let volts: Double
+    let amps: Double
+    let contractWatts: Double? // what the port has agreed to give at most
+}
+
 /// One reading of where the power goes, in watts.
 struct PowerSample: Sendable {
     let date: Date
@@ -10,7 +20,8 @@ struct PowerSample: Sendable {
     let adapterVolts: Double?
     let adapterAmps: Double?
     let wallIn: Double         // drawn from the charger right now
-    let system: Double         // what the computer itself uses
+    let system: Double         // what the computer itself uses, not counting the ports' output
+    let outputs: [PortOutput]  // power going out through the ports to other devices
     let battery: Double        // + into the battery, − out of it
     let adapterLoss: Double
     let percent: Int
@@ -18,6 +29,8 @@ struct PowerSample: Sendable {
     let fullmAh: Int
     let amperage: Int          // mA, signed, derived from battery power (InstantAmperage flips sign between samples)
     let voltage: Int           // mV, battery
+
+    var outputWatts: Double { outputs.reduce(0) { $0 + $1.watts } }
 
     /// Charge level from the raw capacities, with decimals (macOS's own percent is rounded and adjusted).
     var level: Double { fullmAh > 0 ? 100 * Double(remainingmAh) / Double(fullmAh) : Double(percent) }
@@ -60,6 +73,9 @@ enum PowerReader {
         let wallIn = connected ? Double(num(telemetry, "SystemPowerIn") ?? 0) / 1000 : 0
         var system = Double(num(telemetry, "SystemLoad") ?? 0) / 1000
         if system <= 0 { system = max(0, wallIn - batteryW) }
+        // The system load includes what the ports hand out, so that is taken off the computer's share.
+        let outputs = portOutputs(dict["PowerOutDetails"] as? [[String: Any]])
+        system = max(0, system - outputs.reduce(0) { $0 + $1.watts })
 
         var adapterWatts: Int?
         var adapterVolts: Double?
@@ -82,6 +98,7 @@ enum PowerReader {
             adapterAmps: adapterAmps,
             wallIn: wallIn,
             system: system,
+            outputs: outputs,
             battery: batteryW,
             adapterLoss: loss,
             percent: num(dict, "CurrentCapacity") ?? 0,
@@ -91,4 +108,45 @@ enum PowerReader {
             voltage: voltage
         )
     }
+
+    /// Ports that are powering something. macOS refreshes these figures about once a minute.
+    private static func portOutputs(_ details: [[String: Any]]?) -> [PortOutput] {
+        func num(_ d: [String: Any], _ key: String) -> Double? { (d[key] as? NSNumber)?.doubleValue }
+        let ports = (details ?? []).compactMap { d -> PortOutput? in
+            let volts = (num(d, "AdapterVoltage") ?? num(d, "ConfiguredVoltage") ?? 0) / 1000
+            let amps = (num(d, "Current") ?? 0) / 1000
+            let watts = num(d, "Watts").map { $0 / 1000 } ?? volts * amps
+            guard watts >= 0.1 else { return nil }
+            return PortOutput(port: Int(num(d, "PortIndex") ?? 0), name: nil, watts: watts, volts: volts, amps: amps,
+                              contractWatts: num(d, "PDPowermW").map { $0 / 1000 })
+        }
+        // Linking a port to the USB device on it is not straightforward, so a name is only given when there
+        // is one powered port and one device that has asked the Mac for charging power (iPhone, iPad).
+        guard ports.count == 1, let name = chargingDeviceNames().onlyElement else { return ports }
+        let p = ports[0]
+        return [PortOutput(port: p.port, name: name, watts: p.watts, volts: p.volts, amps: p.amps, contractWatts: p.contractWatts)]
+    }
+
+    private static func chargingDeviceNames() -> [String] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iterator) == KERN_SUCCESS
+        else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var names: [String] = []
+        while case let device = IOIteratorNext(iterator), device != 0 {
+            defer { IOObjectRelease(device) }
+            func prop(_ key: String) -> Any? {
+                IORegistryEntryCreateCFProperty(device, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
+            }
+            if ((prop("UsbPowerSinkAllocation") as? NSNumber)?.intValue ?? 0) > 0,
+               let name = prop("USB Product Name") as? String {
+                names.append(name)
+            }
+        }
+        return names
+    }
+}
+
+extension Array {
+    var onlyElement: Element? { count == 1 ? first : nil }
 }

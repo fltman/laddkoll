@@ -81,7 +81,10 @@ final class PowerModel {
         let battery = mA.map { $0 * volts / 1000 } ?? mean(\.battery)
         let wallIn = connected ? mean(\.wallIn) : 0
         let loss = connected ? mean(\.adapterLoss) : 0
-        let system = connected ? max(0, wallIn - battery - loss) : max(0, -battery)
+        // The ports' output is already smoothed by macOS and refreshed once a minute, so it is taken as is.
+        let outputs = last.outputs
+        let out = last.outputWatts
+        let system = max(0, (connected ? wallIn - battery - loss : -battery) - out)
 
         return PowerSample(
             date: last.date,
@@ -91,6 +94,7 @@ final class PowerModel {
             adapterAmps: last.adapterAmps,
             wallIn: wallIn,
             system: system,
+            outputs: outputs,
             battery: battery,
             adapterLoss: loss,
             percent: last.percent,
@@ -203,6 +207,9 @@ struct PanelView: View {
                 row("From charger", watts(s.wallIn), .primary)
             }
             row("Computer uses", watts(s.system), .orange)
+            ForEach(s.outputs, id: \.port) { o in
+                row("To \(o.name ?? "USB device")", watts(o.watts), .blue)
+            }
             row(s.battery >= 0 ? "Into battery" : "From battery", signedWatts(s.battery), s.battery >= 0 ? .green : .red)
             if let f = model.forecast {
                 row("Full at", "\(clock(f.full)) (in \(duration(f.full.timeIntervalSince(model.now) / 3600)))", .secondary)
@@ -213,6 +220,15 @@ struct PanelView: View {
             }
         }
         .font(.callout)
+        ForEach(s.outputs, id: \.port) { o in
+            Text(portDetail(o)).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func portDetail(_ o: PortOutput) -> String {
+        var text = String(format: "%@: %.1f V · %.2f A", o.name ?? "USB device", o.volts, o.amps)
+        if let max = o.contractWatts { text += String(format: ", port gives at most %.0f W", max) }
+        return text + " · updated once a minute"
     }
 
     private func row(_ label: String, _ value: String, _ color: Color) -> some View {
@@ -230,13 +246,15 @@ struct SplitBar: View {
 
     var body: some View {
         let system = sample.system
+        let devices = sample.outputWatts
         let battery = max(0, sample.battery)
-        let used = system + battery + sample.adapterLoss
+        let used = system + devices + battery + sample.adapterLoss
         let capacity = max(Double(sample.adapterWatts ?? 0), used, 1)
         VStack(alignment: .leading, spacing: 4) {
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     Rectangle().fill(.orange).frame(width: geo.size.width * system / capacity)
+                    Rectangle().fill(.blue).frame(width: geo.size.width * devices / capacity)
                     Rectangle().fill(.green).frame(width: geo.size.width * battery / capacity)
                     Rectangle().fill(.gray.opacity(0.5)).frame(width: geo.size.width * sample.adapterLoss / capacity)
                     Rectangle().fill(.gray.opacity(0.15))
@@ -246,6 +264,7 @@ struct SplitBar: View {
             .clipShape(RoundedRectangle(cornerRadius: 4))
             HStack(spacing: 10) {
                 legend(.orange, "Computer")
+                if devices > 0 { legend(.blue, sample.outputs.onlyElement?.name ?? "USB") }
                 legend(.green, "Battery")
                 legend(.gray.opacity(0.15), "Unused")
             }
@@ -277,11 +296,13 @@ struct PowerChart: View {
     }
 
     var body: some View {
+        // The USB line only appears once something has drawn power in the window.
+        let showUSB = history.contains { !$0.outputs.isEmpty }
         let points = history.flatMap { s in [
             Point(date: s.date, series: "From charger", watts: s.wallIn),
             Point(date: s.date, series: "Computer", watts: s.system),
             Point(date: s.date, series: "Battery", watts: s.battery),
-        ] }
+        ] + (showUSB ? [Point(date: s.date, series: "USB", watts: s.outputWatts)] : []) }
         // Fixed y scale too: the charger's rating, or higher if a value goes past it.
         let top = niceCeil(max(Double(adapterWatts ?? 0), points.map(\.watts).max() ?? 0, 20))
         let bottom = min(0, niceFloor(points.map(\.watts).min() ?? 0))
@@ -293,11 +314,7 @@ struct PowerChart: View {
             }
             .chartXScale(domain: now.addingTimeInterval(-PowerModel.powerWindow)...now)
             .chartYScale(domain: bottom...top)
-            .chartForegroundStyleScale([
-                "From charger": Color.primary.opacity(0.5),
-                "Computer": Color.orange,
-                "Battery": Color.green,
-            ])
+            .chartForegroundStyleScale(domain: series(showUSB), range: colors(showUSB))
             .chartXAxis {
                 AxisMarks(values: .stride(by: .minute, count: 2)) {
                     AxisGridLine()
@@ -309,6 +326,9 @@ struct PowerChart: View {
             .frame(height: 130)
         }
     }
+
+    private func series(_ usb: Bool) -> [String] { ["From charger", "Computer", "Battery"] + (usb ? ["USB"] : []) }
+    private func colors(_ usb: Bool) -> [Color] { [Color.primary.opacity(0.5), .orange, .green] + (usb ? [.blue] : []) }
 }
 
 /// Battery level over the last hours, with a dashed forecast up to full.
