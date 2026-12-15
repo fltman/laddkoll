@@ -1,7 +1,7 @@
 // Live demo for the Laddkoll site: a simulated Mac on a 60 W charger with bursty power draw,
 // smoothed the way the real app does it (battery = 90 s average, charger = 30 s average,
-// computer = what is left). An iPhone charges from one of the Mac's USB-C ports; macOS reports that
-// once a minute. Times on the axes are the visitor's own clock.
+// computer = what is left). An iPhone charges from one of the Mac's USB-C ports and an external
+// drive runs from another; macOS reports those once a minute. Times on the axes are the visitor's own clock.
 (() => {
   const CHARGER_MAX = 57;      // what a 60 W charger actually delivers
   const LOSS = 1.0;
@@ -26,19 +26,21 @@
     return base + burst + heavy + rand() * 2;
   }
 
-  // The phone takes a steady 12 W or so; the reading only changes once a minute.
-  const PHONE_VOLTS = 5.195;
+  // The phone takes a steady 12 W or so, the drive about 2 W; the readings only change once a minute.
+  const PHONE_VOLTS = 5.195, DRIVE_VOLTS = 5.223;
   const phonePower = t => 12.2 + 0.5 * Math.sin(Math.floor(t / 60) / 2.3);
+  const drivePower = t => 2.3 + 0.25 * Math.sin(Math.floor(t / 60) / 1.7 + 1);
 
   function rawSample(t, level) {
     const load = computerLoad(t);
-    const usb = phonePower(t);
+    const phone = phonePower(t), drive = drivePower(t);
+    const usb = phone + drive;
     const demand = level < 80 ? 34 : 34 * (1 - (level - 80) / 25); // charging slows past 80 %
     const wall = Math.min(load + usb + demand + LOSS, CHARGER_MAX);
     const battery = wall - load - usb - LOSS;
     // macOS snapshots are inconsistent: now and then "from charger" reads 0.
     const glitch = rand() < 0.12;
-    return { t, wall: glitch ? 0 : wall, load, usb, battery, reportedBattery: battery + (rand() - .5) * 8 };
+    return { t, wall: glitch ? 0 : wall, load, usb, phone, drive, battery, reportedBattery: battery + (rand() - .5) * 8 };
   }
 
   const raw = [];       // one per second
@@ -61,7 +63,7 @@
     // The real app averages the charger's readings; the zeros it sees are rebuilt from the parts here.
     const usb = r.usb;
     const wallFixed = Math.max(wall, mean(raw.filter(x => x.t > t - 30), "load") + usb + bat + LOSS);
-    smooth.push({ t, wall: wallFixed, sys: Math.max(0, wallFixed - bat - usb - LOSS), bat, usb });
+    smooth.push({ t, wall: wallFixed, sys: Math.max(0, wallFixed - bat - usb - LOSS), bat, usb, phone: r.phone, drive: r.drive });
     while (smooth.length && smooth[0].t < t - POWER_WINDOW) smooth.shift();
 
     if (!levels.length || t - levels[levels.length - 1].t >= 30) levels.push({ t, level });
@@ -116,9 +118,12 @@
     $("r-wall").textContent = watts(s.wall);
     $("r-sys").textContent = watts(s.sys);
     $("r-bat").textContent = signed(s.bat);
-    $("r-usb").textContent = watts(s.usb);
-    $("r-usb-detail").textContent =
-      `iPhone: ${PHONE_VOLTS.toFixed(1)} V · ${(s.usb / PHONE_VOLTS).toFixed(2)} A · max 15 W · updated every minute`;
+    $("r-phone").textContent = watts(s.phone);
+    $("r-drive").textContent = watts(s.drive);
+    $("r-phone-detail").textContent =
+      `iPhone: ${PHONE_VOLTS.toFixed(1)} V · ${(s.phone / PHONE_VOLTS).toFixed(2)} A · max 15 W · updated every minute`;
+    $("r-drive-detail").textContent =
+      `Backup: ${DRIVE_VOLTS.toFixed(1)} V · ${(s.drive / DRIVE_VOLTS).toFixed(2)} A · updated every minute`;
     const cap = Math.max(60, s.wall);
     $("seg-sys").style.width = `${s.sys / cap * 100}%`;
     $("seg-usb").style.width = `${s.usb / cap * 100}%`;

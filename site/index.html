@@ -8,10 +8,10 @@
   <meta property="og:title" content="Laddkoll — see where your charger's power goes">
   <meta property="og:description" content="A free macOS menu bar app: computer vs battery vs your phone, a live power chart, the charge curve and an honest ETA.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="assets/og.png?v=2">
+  <meta property="og:image" content="assets/og.png?v=3">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/style.css?v=2">
+  <link rel="stylesheet" href="assets/style.css?v=3">
 </head>
 <body>
 
@@ -40,13 +40,13 @@
         the computer eats, how much reaches the battery, and when it will be full — right in the menu bar.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="download/Laddkoll-0.3.zip" download>
+        <a class="btn btn-primary" href="download/Laddkoll-0.4.zip" download>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" /></svg>
           Download for Mac
         </a>
         <a class="btn btn-ghost" href="https://github.com/fltman/laddkoll">View on GitHub</a>
       </div>
-      <p class="meta">Version 0.3 · Apple Silicon · macOS 14 or later · signed &amp; notarized · 162 KB</p>
+      <p class="meta">Version 0.4 · Apple Silicon · macOS 14 or later · signed &amp; notarized · 179 KB</p>
     </div>
 
     <div class="hero-visual" aria-label="Live demo of the Laddkoll panel with simulated data">
@@ -76,7 +76,7 @@
         </div>
         <div class="legend">
           <span><i class="sw sw-sys"></i>Computer</span>
-          <span><i class="sw sw-usb"></i>iPhone</span>
+          <span><i class="sw sw-usb"></i>USB</span>
           <span><i class="sw sw-bat"></i>Battery</span>
           <span><i class="sw sw-free"></i>Unused</span>
         </div>
@@ -84,11 +84,13 @@
         <dl class="rows">
           <dt>From charger</dt><dd id="r-wall">44.1 W</dd>
           <dt>Computer uses</dt><dd class="c-sys" id="r-sys">18.0 W</dd>
-          <dt>To iPhone</dt><dd class="c-usb" id="r-usb">12.2 W</dd>
+          <dt>To iPhone</dt><dd class="c-usb" id="r-phone">12.2 W</dd>
+          <dt>To Backup</dt><dd class="c-usb" id="r-drive">2.3 W</dd>
           <dt>Into battery</dt><dd class="c-bat" id="r-bat">+25 W</dd>
           <dt>Full at</dt><dd class="c-dim" id="r-eta">11:32 (in 1 h 51 min)</dd>
         </dl>
-        <p class="p-detail" id="r-usb-detail">iPhone: 5.2 V · 2.35 A · max 15 W · updated every minute</p>
+        <p class="p-detail" id="r-phone-detail">iPhone: 5.2 V · 2.35 A · max 15 W · updated every minute</p>
+        <p class="p-detail" id="r-drive-detail">Backup: 5.2 V · 0.44 A · updated every minute</p>
 
         <div class="p-chart">
           <div class="p-caption">Power, last 10 minutes</div>
@@ -136,7 +138,7 @@
         <div class="card-icon ci-blue"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/><path d="M12.5 7 10 11h4l-2.5 4"/></svg></div>
         <div>
           <h3>Charging your phone from the Mac<span class="tag">New in 0.3</span></h3>
-          <p>Plug a phone, a drive or anything else into a USB-C port and Laddkoll shows how many watts go to it, at what voltage and current, and the most the port will give. It names the device — <code>iPhone</code>, <code>JMicron External</code> — gives it its own share of the bar and a line in the chart, and stops counting it as the computer's own use.</p>
+          <p>Plug a phone, a drive or anything else into a USB-C port and Laddkoll shows how many watts go to it, at what voltage and current, and the most the port will give. It names the device — <code>iPhone</code>, or a drive by its volume name — gives it its own share of the bar and a line in the chart, and stops counting it as the computer's own use.</p>
         </div>
       </article>
       <article class="card">
@@ -167,7 +169,7 @@
       <article class="card">
         <div class="card-icon ci-gray"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
         <h3>Tiny and private</h3>
-        <p>162 KB, no network, no accounts, no extra permissions. It only reads what macOS already knows about the battery and its ports.</p>
+        <p>179 KB, no network, no accounts, no extra permissions. It only reads what macOS already knows about the battery and its ports.</p>
       </article>
     </div>
   </section>
@@ -204,19 +206,19 @@
       <img src="assets/icon.svg" alt="" width="72" height="72">
       <h2>Get Laddkoll</h2>
       <p>Free and open source under the MIT license.</p>
-      <a class="btn btn-primary btn-lg" href="download/Laddkoll-0.3.zip" download>
+      <a class="btn btn-primary btn-lg" href="download/Laddkoll-0.4.zip" download>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" /></svg>
-        Download Laddkoll 0.3
+        Download Laddkoll 0.4
       </a>
       <p class="meta">Apple Silicon · macOS 14 or later · signed with Developer ID and notarized by Apple</p>
       <ol class="steps">
-        <li>Unzip <code>Laddkoll-0.3.zip</code>.</li>
+        <li>Unzip <code>Laddkoll-0.4.zip</code>.</li>
         <li>Move <code>Laddkoll.app</code> to Applications and open it. It appears in the menu bar, not the Dock.</li>
         <li>To start it at login: System Settings → General → Login Items → add Laddkoll.</li>
       </ol>
       <details class="checksum">
         <summary>SHA-256 checksum</summary>
-        <code>8adac1be9623f8c5a89f6000708648171e6f04c0924c8bec0bc3c8d32bf1feab</code>
+        <code>9f7fd62052daae62ea8ce8432f89deb2a2e47cc9746143f37548e05b5f51b00c</code>
       </details>
       <p class="small">Don't see it in the menu bar? On Macs with a notch, icons can hide behind the camera when an app has many menus. Switch to Finder and look again.</p>
     </div>
@@ -233,6 +235,6 @@
   </p>
 </footer>
 
-<script src="assets/app.js?v=3"></script>
+<script src="assets/app.js?v=4"></script>
 </body>
 </html>
