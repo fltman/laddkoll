@@ -21,7 +21,7 @@ The figures come from `AppleSmartBattery` → `PowerTelemetryData` in the IORegi
 
 - takes the **battery** figure from how its capacity in mAh actually changes (a least-squares slope over 90 s, times the voltage),
 - takes the **charger** figure as a 30-second average,
-- takes what goes **out through the ports** (a phone charging from the Mac) from `PowerOutDetails`, which macOS refreshes once a minute, and names the device from the USB device on that port, or from what it reported over USB Power Delivery,
+- takes what goes **out through the ports** (a phone charging from the Mac) from `PowerOutDetails`, which macOS refreshes once a minute, and names the device: a drive by its volume names, another USB device by its product name, or else by what it reported over USB Power Delivery,
 - counts the **computer** as charger − battery − losses − port output, so it all adds up,
 - forecasts **full** from the mAh slope over the last five minutes: full speed to 80 %, half speed after that.
 

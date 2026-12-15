@@ -123,8 +123,8 @@ enum PowerReader {
         }
     }
 
-    /// The name of what is plugged into a USB-C port: its USB product name when it talks USB,
-    /// otherwise the manufacturer string it gave over USB Power Delivery.
+    /// The name of what is plugged into a USB-C port: the names of its volumes for a drive, its USB product
+    /// name for other USB devices, otherwise the manufacturer string it gave over USB Power Delivery.
     static func deviceName(onPort port: Int) -> String? {
         usbProductName(onPort: port) ?? powerDeliveryName(onPort: port)
     }
@@ -142,11 +142,42 @@ enum PowerReader {
                 defer { IOObjectRelease(child) }
                 if IOObjectConformsTo(child, "IOUSBHostDevice") != 0,
                    let product = string(child, "USB Product Name") ?? string(child, "kUSBProductString") {
-                    return withVendor(product, string(child, "USB Vendor Name"))
+                    let volumes = volumeNames(below: child)
+                    return volumes.isEmpty ? withVendor(product, string(child, "USB Vendor Name")) : volumes.joined(separator: ", ")
                 }
             }
         }
         return nil
+    }
+
+    /// The names of the mounted volumes on a USB drive. Every disk below the device in the registry is
+    /// collected, APFS volumes included, and matched against what is mounted; hidden system volumes are left out.
+    private static func volumeNames(below device: io_object_t) -> [String] {
+        var iterator: io_iterator_t = 0
+        guard IORegistryEntryCreateIterator(device, kIOServicePlane, IOOptionBits(kIORegistryIterateRecursively), &iterator)
+                == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var disks = Set<String>()
+        while case let entry = IOIteratorNext(iterator), entry != 0 {
+            defer { IOObjectRelease(entry) }
+            if IOObjectConformsTo(entry, "IOMedia") != 0, let bsd = string(entry, "BSD Name") { disks.insert(bsd) }
+        }
+        guard !disks.isEmpty else { return [] }
+
+        var mounts: UnsafeMutablePointer<statfs>?
+        let count = Int(getmntinfo(&mounts, MNT_NOWAIT))
+        guard count > 0, let mounts else { return [] }
+        func text<T>(_ field: T) -> String {
+            withUnsafeBytes(of: field) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        }
+        var names: [String] = []
+        for m in UnsafeBufferPointer(start: mounts, count: count) where m.f_flags & UInt32(MNT_DONTBROWSE) == 0 {
+            let from = text(m.f_mntfromname)
+            guard disks.contains(from.hasPrefix("/dev/") ? String(from.dropFirst(5)) : from) else { continue }
+            let url = URL(fileURLWithPath: text(m.f_mntonname))
+            names.append((try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? url.lastPathComponent)
+        }
+        return names.sorted()
     }
 
     /// Product names are often generic ("External", "USB Storage"), so the maker goes in front, trimmed of
