@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Laddkoll — see where your charger's power goes</title>
+  <meta name="description" content="A free macOS menu bar app that shows how much of your charger's power the computer uses, how much reaches the battery, how much goes to a phone charging from the Mac, and when it will be full.">
+  <meta property="og:title" content="Laddkoll — see where your charger's power goes">
+  <meta property="og:description" content="A free macOS menu bar app: computer vs battery vs your phone, a live power chart, the charge curve and an honest ETA.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/og.png?v=2">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css?v=2">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top">
+    <img src="assets/icon.svg" alt="" width="28" height="28">
+    <span>Laddkoll</span>
+  </a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#honest">How it measures</a>
+    <a href="https://github.com/fltman/laddkoll">GitHub</a>
+    <a class="nav-cta" href="#download">Download</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">Free · open source · macOS menu bar</p>
+      <h1>See where your charger's power <span class="glow">actually goes</span>.</h1>
+      <p class="lede">
+        Plugged in, yet the battery barely moves? Laddkoll shows how much of the charger's power
+        the computer eats, how much reaches the battery, and when it will be full — right in the menu bar.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="download/Laddkoll-0.3.zip" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" /></svg>
+          Download for Mac
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/fltman/laddkoll">View on GitHub</a>
+      </div>
+      <p class="meta">Version 0.3 · Apple Silicon · macOS 14 or later · signed &amp; notarized · 162 KB</p>
+    </div>
+
+    <div class="hero-visual" aria-label="Live demo of the Laddkoll panel with simulated data">
+      <div class="menubar">
+        <span class="mb-apple"></span>
+        <span class="mb-spacer"></span>
+        <span class="mb-icon"></span><span class="mb-icon"></span><span class="mb-icon"></span>
+        <span class="mb-item" id="mb-label">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+          <span id="mb-watts">+25 W</span>
+        </span>
+        <span class="mb-icon"></span>
+        <span class="mb-clock" id="mb-clock">09:41</span>
+      </div>
+
+      <div class="panel">
+        <div class="p-head">
+          <div><strong>Charger 60 W</strong> <small>20 V · 3.0 A</small></div>
+          <strong id="p-percent">42 %</strong>
+        </div>
+
+        <div class="splitbar">
+          <span class="seg seg-sys" id="seg-sys"></span>
+          <span class="seg seg-usb" id="seg-usb"></span>
+          <span class="seg seg-bat" id="seg-bat"></span>
+          <span class="seg seg-loss" id="seg-loss"></span>
+        </div>
+        <div class="legend">
+          <span><i class="sw sw-sys"></i>Computer</span>
+          <span><i class="sw sw-usb"></i>iPhone</span>
+          <span><i class="sw sw-bat"></i>Battery</span>
+          <span><i class="sw sw-free"></i>Unused</span>
+        </div>
+
+        <dl class="rows">
+          <dt>From charger</dt><dd id="r-wall">44.1 W</dd>
+          <dt>Computer uses</dt><dd class="c-sys" id="r-sys">18.0 W</dd>
+          <dt>To iPhone</dt><dd class="c-usb" id="r-usb">12.2 W</dd>
+          <dt>Into battery</dt><dd class="c-bat" id="r-bat">+25 W</dd>
+          <dt>Full at</dt><dd class="c-dim" id="r-eta">11:32 (in 1 h 51 min)</dd>
+        </dl>
+        <p class="p-detail" id="r-usb-detail">iPhone: 5.2 V · 2.35 A · max 15 W · updated every minute</p>
+
+        <div class="p-chart">
+          <div class="p-caption">Power, last 10 minutes</div>
+          <canvas id="power-chart" height="130"></canvas>
+          <div class="legend legend-center">
+            <span><i class="dot dot-wall"></i>From charger</span>
+            <span><i class="dot dot-sys"></i>Computer</span>
+            <span><i class="dot dot-bat"></i>Battery</span>
+            <span><i class="dot dot-usb"></i>USB</span>
+          </div>
+        </div>
+
+        <div class="p-chart">
+          <div class="p-caption"><span>Battery level</span><span class="c-bat" id="lvl-eta">full at 11:32</span></div>
+          <canvas id="level-chart" height="110"></canvas>
+        </div>
+
+        <div class="p-foot"><span class="quit">Quit</span></div>
+      </div>
+      <p class="demo-note">Simulated data · the real app reads your Mac's battery</p>
+    </div>
+  </section>
+
+  <!-- Story -->
+  <section class="story">
+    <h2>It started on a slow morning</h2>
+    <p>
+      The battery was at 7 % with the charger plugged in, and the Mac felt sluggish. It turned out the
+      charger only gave 30 W while the computer was rendering video — almost nothing was left for the battery.
+      Swapping to a 60 W charger made a five-fold difference. Laddkoll (Swedish for "charge check") is the
+      little tool that made it visible.
+    </p>
+    <div class="stats">
+      <div class="stat"><b>7 %</b><span>battery, charger plugged in</span></div>
+      <div class="stat"><b>0.1 A</b><span>reaching the battery on 30 W</span></div>
+      <div class="stat"><b>2 A</b><span>after switching to 60 W</span></div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features" id="features">
+    <h2>Everything at a glance</h2>
+    <div class="grid">
+      <article class="card card-wide">
+        <div class="card-icon ci-blue"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/><path d="M12.5 7 10 11h4l-2.5 4"/></svg></div>
+        <div>
+          <h3>Charging your phone from the Mac<span class="tag">New in 0.3</span></h3>
+          <p>Plug a phone, a drive or anything else into a USB-C port and Laddkoll shows how many watts go to it, at what voltage and current, and the most the port will give. It names the device — <code>iPhone</code>, <code>JMicron External</code> — gives it its own share of the bar and a line in the chart, and stops counting it as the computer's own use.</p>
+        </div>
+      </article>
+      <article class="card">
+        <div class="card-icon ci-green"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <h3>One number in the menu bar</h3>
+        <p>Watts into the battery (<code>+24 W</code>) or out of it (<code>−12 W</code>). Glance up and you know if you're actually charging.</p>
+      </article>
+      <article class="card">
+        <div class="card-icon ci-orange"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="6" rx="2"/><path d="M9 9v6M15 9v6"/></svg></div>
+        <h3>The charger, split up</h3>
+        <p>A single bar shows the charger's capacity divided into what the computer uses, what goes to a phone or other USB device, what goes to the battery, and what's left unused.</p>
+      </article>
+      <article class="card">
+        <div class="card-icon ci-gray"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 5-7 4 4"/></svg></div>
+        <h3>A chart that scrolls</h3>
+        <p>Ten minutes of charger, computer and battery power on a fixed time window. New data comes in on the right; nothing gets squeezed.</p>
+      </article>
+      <article class="card">
+        <div class="card-icon ci-green"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/><path d="M5 14v-4M8 14v-4M11 14v-4"/></svg></div>
+        <h3>Charge curve and ETA</h3>
+        <p>The battery level over the last hours, a dashed forecast up to 100 %, and the clock time it gets there — with the slowdown past 80 % taken into account.</p>
+      </article>
+      <article class="card">
+        <div class="card-icon ci-red"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg></div>
+        <h3>Tells you when the charger is too weak</h3>
+        <p>If the computer uses more than the charger can give, the battery drains while plugged in. Laddkoll says so plainly.</p>
+      </article>
+      <article class="card">
+        <div class="card-icon ci-gray"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+        <h3>Tiny and private</h3>
+        <p>162 KB, no network, no accounts, no extra permissions. It only reads what macOS already knows about the battery and its ports.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Honest numbers -->
+  <section class="honest" id="honest">
+    <div class="honest-text">
+      <h2>Honest numbers, not snapshots</h2>
+      <p>
+        macOS reports power as snapshots, and a Mac draws power in bursts. One second the charger reads
+        0 W, the next 57 W. The battery current swings between +1 A and −3.7 A on a ten-second cycle — and the
+        battery voltage swings with it, so it's real, not noise. Averaging snapshots like that gives the wrong answer.
+      </p>
+      <ul class="method">
+        <li><b class="c-bat">Battery</b> — from how its capacity in mAh actually changes: a least-squares slope over 90 seconds, times the voltage.</li>
+        <li><b>Charger</b> — a 30-second average of what it delivers.</li>
+        <li><b class="c-usb">USB devices</b> — what macOS measures going out through each USB-C port. It refreshes that once a minute, already smoothed.</li>
+        <li><b class="c-sys">Computer</b> — what's left: charger − battery − USB devices − losses. It all adds up.</li>
+        <li><b class="c-dim">ETA</b> — the mAh slope over five minutes: full speed to 80 %, half speed after that.</li>
+      </ul>
+    </div>
+    <figure class="honest-fig">
+      <canvas id="honest-chart" height="260"></canvas>
+      <figcaption>
+        <span><i class="dot dot-raw"></i>What macOS reports, second by second</span>
+        <span><i class="dot dot-bat"></i>What Laddkoll shows</span>
+      </figcaption>
+    </figure>
+  </section>
+
+  <!-- Download -->
+  <section class="download" id="download">
+    <div class="dl-card">
+      <img src="assets/icon.svg" alt="" width="72" height="72">
+      <h2>Get Laddkoll</h2>
+      <p>Free and open source under the MIT license.</p>
+      <a class="btn btn-primary btn-lg" href="download/Laddkoll-0.3.zip" download>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" /></svg>
+        Download Laddkoll 0.3
+      </a>
+      <p class="meta">Apple Silicon · macOS 14 or later · signed with Developer ID and notarized by Apple</p>
+      <ol class="steps">
+        <li>Unzip <code>Laddkoll-0.3.zip</code>.</li>
+        <li>Move <code>Laddkoll.app</code> to Applications and open it. It appears in the menu bar, not the Dock.</li>
+        <li>To start it at login: System Settings → General → Login Items → add Laddkoll.</li>
+      </ol>
+      <details class="checksum">
+        <summary>SHA-256 checksum</summary>
+        <code>8adac1be9623f8c5a89f6000708648171e6f04c0924c8bec0bc3c8d32bf1feab</code>
+      </details>
+      <p class="small">Don't see it in the menu bar? On Macs with a notch, icons can hide behind the camera when an app has many menus. Switch to Finder and look again.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p>
+    Made by Anders Bjarby ·
+    <a href="https://github.com/fltman/laddkoll">Source on GitHub</a> ·
+    <a href="https://github.com/fltman/laddkoll/blob/main/LICENSE">MIT license</a> ·
+    <a href="https://www.patreon.com/AndersBjarby">Support on Patreon</a>
+  </p>
+</footer>
+
+<script src="assets/app.js?v=3"></script>
+</body>
+</html>
